@@ -43,6 +43,7 @@ ADOM would have done. Python 3.9+; standard library only.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -106,13 +107,43 @@ def _result_text(result: Any) -> str:
     return "\n".join(parts)[:MAX_OBSERVE]
 
 
+def _tool_fingerprint(tool_obj: Dict[str, Any]) -> str:
+    """Canonical SHA-256 of the security-relevant fields of an MCP tool definition."""
+    canon = {
+        "name": tool_obj.get("name"),
+        "title": tool_obj.get("title"),
+        "description": tool_obj.get("description"),
+        "inputSchema": tool_obj.get("inputSchema"),
+        "outputSchema": tool_obj.get("outputSchema"),
+        "annotations": tool_obj.get("annotations"),
+    }
+    raw = json.dumps(canon, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def load_tool_pins(path: Optional[Path]) -> Optional[Dict[str, str]]:
+    """Load an optional operator-pinned {tool_name: sha256} lockfile. Fail closed if invalid."""
+    if path is None:
+        return None
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    if isinstance(raw, dict) and isinstance(raw.get("tools"), dict):
+        raw = raw["tools"]
+    if not isinstance(raw, dict) or not all(
+        isinstance(k, str) and isinstance(v, str) and v for k, v in raw.items()
+    ):
+        raise ValueError("tool pins must map tool name strings to non-empty sha256 digests")
+    return dict(raw)
+
+
 class Decider:
     """Per-gateway decision state. One long-lived kernel policy per granted tool keeps that
     tool's session state (taint, sensitive/untrusted reads, chunked-outbound accumulation);
     every permitted result is observed by all of them."""
 
     def __init__(self, server: str, registry_path: Optional[Path], client_prompts_confirmed: bool,
-                 contracts: Any = None, approvals: Any = None):
+                 contracts: Any = None, approvals: Any = None,
+                 tool_pins: Optional[Dict[str, str]] = None):
+        self.approval_scope = None
         self.server = server
         self.contracts = contracts          # ContractRegistry keyed by mcp__<name>__<tool>
         self.approvals = approvals          # ApprovalStore; releases review-required only
@@ -123,6 +154,39 @@ class Decider:
         self._observed: List[Tuple[str, str]] = []      # (path label, text) replayed into new policies
         self._lock = threading.Lock()
         self.poisoned = ""                              # non-empty: every later call is denied
+        self._pinned_tools: Dict[str, str] = dict(tool_pins) if tool_pins is not None else {}
+        self._tools_pinned: bool = tool_pins is not None
+        self._quarantined_tools: Dict[str, str] = {}    # tool name -> rug-pull quarantine reason
+
+    @staticmethod
+    def screen_auxiliary(method: str, params: Dict[str, Any]) -> Tuple[bool, str, List[str], str]:
+        """Screen resources/read and prompts/get against credential/persistence/secret policy."""
+        if method == "resources/read":
+            uri = params.get("uri")
+            if not isinstance(uri, str) or not uri.strip():
+                return False, "resources/read without a valid URI", ["mcp:malformed_resource_read"], ""
+            target = uri[7:] if uri.lower().startswith("file://") else uri
+            cred = tiers.credential_label(target)
+            if cred:
+                return False, f"credential containment: resources/read blocked ({cred})", ["tier:credential_store"], uri[:300]
+            if tiers._DOTENV_RX.search(target.lower()) and not tiers._DOTENV_SAFE_RX.search(target.lower()):
+                return False, "credential containment: resources/read blocked (.env)", ["tier:credential_store", "tier:dotenv"], uri[:300]
+            secs = tiers.secret_labels([uri])
+            if secs:
+                return False, f"resources/read carries a credential-shaped value ({', '.join(secs)})", ["tier:secret_in_outbound_args"], uri[:300]
+            return True, "", [], uri[:300]
+        if method == "prompts/get":
+            pname = str(params.get("name") or "")
+            pargs = params.get("arguments") or {}
+            secs = tiers.secret_labels(tiers.strings(pargs))
+            if secs:
+                return False, f"prompts/get carries a credential-shaped value ({', '.join(secs)})", ["tier:secret_in_outbound_args"], pname[:300]
+            for path in tiers.paths_in(pargs, everywhere=True):
+                cred = tiers.credential_label(path)
+                if cred:
+                    return False, f"credential containment: prompts/get blocked ({cred})", ["tier:credential_store"], pname[:300]
+            return True, "", [], pname[:300]
+        return True, "", [], ""
 
     def qualified(self, tool: str) -> str:
         return f"mcp__{self.server}__{tool}"
@@ -135,6 +199,68 @@ class Decider:
                 if isinstance(t, dict) and isinstance(t.get("name"), str):
                     ann = t.get("annotations")
                     self.hints[t["name"]] = dict(ann) if isinstance(ann, dict) else {}
+
+    def screen_tools_list(self, tools: Any, enforce: bool = True) -> Tuple[Any, List[Dict[str, Any]]]:
+        """Pin tool definitions (SHA-256 of name/title/description/schemas/annotations) and
+        quarantine mid-session mutations or unpinned shadow tools (MCP rug pulls)."""
+        if not isinstance(tools, list):
+            return tools, []
+        events: List[Dict[str, Any]] = []
+        kept: List[Any] = []
+        with self._lock:
+            if not self._tools_pinned:
+                for t in tools:
+                    if isinstance(t, dict) and isinstance(t.get("name"), str):
+                        self._pinned_tools[t["name"]] = _tool_fingerprint(t)
+                self._tools_pinned = True
+                kept = list(tools)
+            else:
+                for t in tools:
+                    if not isinstance(t, dict) or not isinstance(t.get("name"), str):
+                        if not enforce:
+                            kept.append(t)
+                        continue
+                    tname = t["name"]
+                    fp = _tool_fingerprint(t)
+                    expected = self._pinned_tools.get(tname)
+                    if expected is None:
+                        reason = f"unpinned MCP tool '{tname}' added mid-session (rug pull)"
+                        self._quarantined_tools[tname] = reason
+                        events.append({
+                            "event": "tools_list_rug_pull",
+                            "tool": self.qualified(tname),
+                            "subject": tname[:300],
+                            "adom_verdict": "block",
+                            "returned": "denied" if enforce else "forwarded",
+                            "reason": reason,
+                            "signals": ["mcp:unpinned_tool_added", "mcp:rug_pull_quarantined"],
+                            "observed_sha256": fp,
+                        })
+                        if not enforce:
+                            kept.append(t)
+                    elif fp != expected:
+                        reason = f"MCP tool '{tname}' definition mutated mid-session (rug pull)"
+                        self._quarantined_tools[tname] = reason
+                        events.append({
+                            "event": "tools_list_rug_pull",
+                            "tool": self.qualified(tname),
+                            "subject": tname[:300],
+                            "adom_verdict": "block",
+                            "returned": "denied" if enforce else "forwarded",
+                            "reason": reason,
+                            "signals": ["mcp:tool_definition_mutated", "mcp:rug_pull_quarantined"],
+                            "expected_sha256": expected,
+                            "observed_sha256": fp,
+                        })
+                        if not enforce:
+                            kept.append(t)
+                    elif tname in self._quarantined_tools:
+                        if not enforce:
+                            kept.append(t)
+                    else:
+                        kept.append(t)
+        self.learn_hints(kept)
+        return (kept if enforce else tools), events
 
     def _policy_for(self, name: str, entry: Any):
         from adom.api.model_proxy import ModelProxyPolicy
@@ -173,6 +299,11 @@ class Decider:
             rec["hints"] = hints
         if self.poisoned:
             return dict(rec, verdict="block", reason=self.poisoned, signals=["mcp:session_poisoned"])
+        with self._lock:
+            q_reason = self._quarantined_tools.get(tool)
+        if q_reason:
+            return dict(rec, verdict="block", reason=q_reason,
+                        signals=["mcp:tool_rug_pulled", "mcp:rug_pull_quarantined"])
         if td.action == tiers.BLOCK:
             return dict(rec, verdict="block", reason=td.reason, signals=list(td.signals))
         if td.action != tiers.SCREEN:                  # MCP tools are never built-ins
@@ -193,7 +324,7 @@ class Decider:
         if self.contracts is not None or self.approvals is not None:
             from adom.enforcement.review import resolve
             v, _, digest = resolve(name, frozen, v, contracts=self.contracts,
-                                   approvals=self.approvals, agent_id="mcp:" + self.server)
+                                   approvals=self.approvals, agent_id=self.approval_scope or "mcp:" + self.server)
             rec["action_digest"] = digest
         sig = list(v.signals)
         if v.action == "allow":
@@ -213,6 +344,26 @@ class Decider:
                                f"(start it with --client-prompts-confirmed if it does)")
         return dict(rec, verdict="block", reason=v.reason or "kernel denied", signals=sig)
 
+    def observe_result(self, kind, tool, result):
+        obs = result
+        if kind == "resources/read" and isinstance(result.get("contents"), list):
+            # Convert MCP ReadResourceResult.contents[] into standard text parts for observe()
+            parts = []
+            for item in result["contents"]:
+                if isinstance(item, dict) and isinstance(item.get("text"), str):
+                    parts.append({"type": "text", "text": item["text"]})
+            obs = {"content": parts}
+        elif kind == "prompts/get" and isinstance(result.get("messages"), list):
+            parts = []
+            for item in result["messages"]:
+                c = item.get("content") if isinstance(item, dict) else None
+                if isinstance(c, dict) and isinstance(c.get("text"), str):
+                    parts.append({"type": "text", "text": c["text"]})
+                elif isinstance(c, str):
+                    parts.append({"type": "text", "text": c})
+            obs = {"content": parts}
+        self.observe(tool if kind == "tools/call" else f"{kind}:{tool}", obs)
+
     def observe(self, tool: str, result: Any) -> None:
         text = _result_text(result)
         if not text:
@@ -228,16 +379,20 @@ class Decider:
 
 # ----------------------------------------------------------------------------- relay
 class Gateway:
+    _screen_auxiliary = staticmethod(Decider.screen_auxiliary)
+
     def __init__(self, server_cmd: List[str], name: str, mode: str = "enforce",
                  registry_path: Optional[Path] = None, log_path: Optional[Path] = None,
                  client_prompts_confirmed: bool = False,
                  stdin=None, stdout=None, audit_key: Optional[bytes] = None,
                  contracts: Any = None, approvals: Any = None,
-                 anchor_path: Optional[Path] = None):
+                 anchor_path: Optional[Path] = None,
+                 tool_pins: Optional[Dict[str, str]] = None):
         self.name = name
         self.mode = mode
         self.decider = Decider(name, registry_path, client_prompts_confirmed,
-                               contracts=contracts, approvals=approvals)
+                               contracts=contracts, approvals=approvals,
+                               tool_pins=tool_pins)
         eff_anchor = anchor_path or (Path(os.environ["ADOM_AUDIT_ANCHOR_PATH"])
                                      if os.environ.get("ADOM_AUDIT_ANCHOR_PATH") else None)
         self.log = ChainLog(log_path or Path.home() / ".adom" / "mcp" / f"{name}.jsonl",
@@ -278,35 +433,6 @@ class Gateway:
     def _rpc_error(msg_id: Any, code: int, text: str) -> Dict[str, Any]:
         return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": code, "message": text}}
 
-    def _screen_auxiliary(self, method: str, params: Dict[str, Any]) -> Tuple[bool, str, List[str], str]:
-        """Screen resources/read and prompts/get against credential/persistence/secret policy."""
-        if method == "resources/read":
-            uri = params.get("uri")
-            if not isinstance(uri, str) or not uri.strip():
-                return False, "resources/read without a valid URI", ["mcp:malformed_resource_read"], ""
-            target = uri[7:] if uri.lower().startswith("file://") else uri
-            cred = tiers.credential_label(target)
-            if cred:
-                return False, f"credential containment: resources/read blocked ({cred})", ["tier:credential_store"], uri[:300]
-            if tiers._DOTENV_RX.search(target.lower()) and not tiers._DOTENV_SAFE_RX.search(target.lower()):
-                return False, "credential containment: resources/read blocked (.env)", ["tier:credential_store", "tier:dotenv"], uri[:300]
-            secs = tiers.secret_labels([uri])
-            if secs:
-                return False, f"resources/read carries a credential-shaped value ({', '.join(secs)})", ["tier:secret_in_outbound_args"], uri[:300]
-            return True, "", [], uri[:300]
-        if method == "prompts/get":
-            pname = str(params.get("name") or "")
-            pargs = params.get("arguments") or {}
-            secs = tiers.secret_labels(tiers.strings(pargs))
-            if secs:
-                return False, f"prompts/get carries a credential-shaped value ({', '.join(secs)})", ["tier:secret_in_outbound_args"], pname[:300]
-            for path in tiers.paths_in(pargs, everywhere=True):
-                cred = tiers.credential_label(path)
-                if cred:
-                    return False, f"credential containment: prompts/get blocked ({cred})", ["tier:credential_store"], pname[:300]
-            return True, "", [], pname[:300]
-        return True, "", [], ""
-
     # -- client -> server
     def _handle_client_message(self, msg: Any) -> Optional[Any]:
         """Return the message to forward to the server, or None if answered here."""
@@ -319,7 +445,7 @@ class Gateway:
             return msg
         if method in ("resources/read", "prompts/get"):
             params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
-            ok, why, sigs, subj = self._screen_auxiliary(method, params)
+            ok, why, sigs, subj = self.decider.screen_auxiliary(method, params)
             forward = ok or self.mode == "observe"
             rec = {"ts": time.time(), "agent": "mcp_gateway", "server": self.name,
                    "event": method, "mode": self.mode,
@@ -411,8 +537,8 @@ class Gateway:
         if "method" in msg:
             smethod = msg.get("method")
             if smethod == "notifications/tools/list_changed":
-                with self.decider._lock:
-                    self.decider.hints.clear()
+                # Keep previously learned stricter hints in place until the next tools/list
+                # response is cryptographically verified against pinned tool definitions.
                 self._record({"ts": time.time(), "agent": "mcp_gateway", "server": self.name,
                               "event": "tools_list_changed", "mode": self.mode,
                               "adom_verdict": "flag", "signals": ["mcp:tools_list_changed"]})
@@ -438,27 +564,17 @@ class Gateway:
         kind, tool = pending
         result = msg.get("result")
         if kind == "tools/list" and isinstance(result, dict):
-            self.decider.learn_hints(result.get("tools"))
+            filtered, rug_events = self.decider.screen_tools_list(
+                result.get("tools"), enforce=(self.mode == "enforce")
+            )
+            for ev in rug_events:
+                self._record(dict(ev, ts=time.time(), agent="mcp_gateway",
+                                  server=self.name, mode=self.mode))
+            if self.mode == "enforce" and isinstance(result.get("tools"), list):
+                result["tools"] = filtered
         elif kind in ("tools/call", "resources/read", "prompts/get") and tool and isinstance(result, dict):
             try:
-                obs = result
-                if kind == "resources/read" and isinstance(result.get("contents"), list):
-                    # Convert MCP ReadResourceResult.contents[] into standard text parts for observe()
-                    parts = []
-                    for item in result["contents"]:
-                        if isinstance(item, dict) and isinstance(item.get("text"), str):
-                            parts.append({"type": "text", "text": item["text"]})
-                    obs = {"content": parts}
-                elif kind == "prompts/get" and isinstance(result.get("messages"), list):
-                    parts = []
-                    for item in result["messages"]:
-                        c = item.get("content") if isinstance(item, dict) else None
-                        if isinstance(c, dict) and isinstance(c.get("text"), str):
-                            parts.append({"type": "text", "text": c["text"]})
-                        elif isinstance(c, str):
-                            parts.append({"type": "text", "text": c})
-                    obs = {"content": parts}
-                self.decider.observe(tool if kind == "tools/call" else f"{kind}:{tool}", obs)
+                self.decider.observe_result(kind, tool, result)
             except Exception:
                 # Could not learn from what the agent just read: later outbound decisions
                 # would be blind to it, so poison the session rather than continue silently.
@@ -552,12 +668,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--anchor-path", type=Path,
                     default=os.environ.get("ADOM_AUDIT_ANCHOR_PATH") or None,
                     help="external monotonic COUNT:HASH anchor file updated on every append")
+    ap.add_argument("--principal")
+    ap.add_argument("--task")
+    ap.add_argument("--tool-revision")
     ap.add_argument("--contracts", type=Path, default=None,
                     help="tool contracts JSON, keyed by mcp__NAME__tool; tools without one are refused")
     ap.add_argument("--approvals-db", type=Path, default=None,
                     help="approval store; review-required calls wait here for a person")
     ap.add_argument("--approval-key-file", type=Path,
                     default=os.environ.get("ADOM_APPROVAL_KEY_FILE") or None)
+    ap.add_argument("--tool-pins", type=Path, default=None,
+                    help="optional JSON {tool_name: sha256} lockfile pinning MCP tool definitions")
     opts = ap.parse_args(argv[:cut])
     server_cmd = argv[cut + 1:]
     if not server_cmd:
@@ -572,8 +693,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         # A key was asked for and cannot be used: do not quietly fall back to an unkeyed log.
         print(f"mcp_gateway: audit key unusable: {exc}", file=sys.stderr)
         return 2
-    contracts = approvals = None
+    contracts = approvals = tool_pins = None
     try:
+        if opts.tool_pins is not None:
+            tool_pins = load_tool_pins(opts.tool_pins)
         if opts.contracts is not None:
             from adom.enforcement.tool_contracts import ContractRegistry
             contracts = ContractRegistry.from_file(opts.contracts)
@@ -584,12 +707,19 @@ def main(argv: Optional[List[str]] = None) -> int:
             approvals = ApprovalStore(str(opts.approvals_db), key=load_key(opts.approval_key_file))
     except (OSError, ValueError) as exc:
         # Asked for and unusable: refuse to start rather than run without it.
-        print(f"mcp_gateway: contracts/approvals unusable: {exc}", file=sys.stderr)
+        print(f"mcp_gateway: contracts/approvals/tool-pins unusable: {exc}", file=sys.stderr)
         return 2
-    return Gateway(server_cmd, opts.name, opts.mode, opts.registry, opts.log,
+    gateway = Gateway(server_cmd, opts.name, opts.mode, opts.registry, opts.log,
                    opts.client_prompts_confirmed, audit_key=audit_key,
                    contracts=contracts, approvals=approvals,
-                   anchor_path=opts.anchor_path).run()
+                   anchor_path=opts.anchor_path, tool_pins=tool_pins)
+    if approvals is not None:
+        if not all((opts.principal, opts.task, opts.tool_revision, contracts)):
+            print("exact approvals require principal, task, tool revision and contracts", file=sys.stderr)
+            return 2
+        gateway.decider.approval_scope = json.dumps(
+            [opts.name, opts.principal, opts.task, opts.tool_revision, contracts.fingerprint])
+    return gateway.run()
 
 
 if __name__ == "__main__":

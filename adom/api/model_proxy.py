@@ -595,6 +595,13 @@ class ModelProxyPolicy:
     resolve_hosts: bool = False           # DNS-aware SSRF (adds DNS I/O to the decision path)
     resolver: Optional[Callable[[str], Any]] = None   # custom resolver (testing / pinned DNS)
     egress_schemas: Any = None            # EgressSchemaRegistry: constrain what egress may SAY
+    # Operator-declared kind per exact tool name (from tool contracts: read | write | network |
+    # spend | destructive | privileged | exec). For a declared tool the kind REPLACES the
+    # guesses made from substrings of its name, so a notes tool on a server called "pay" is
+    # not a payment and a money tool called "settle" is not waved through. Everything that
+    # looks at ARGUMENTS still runs: secrets, escape and privilege signatures, SSRF, and
+    # destination detection by argument shape. Undeclared tools keep the name guesses.
+    declared_kinds: Any = field(default_factory=dict)
     _learned_taints: List[str] = field(default_factory=list, repr=False)  # attacker-influenced
     _sensitive_read: bool = field(default=False, repr=False)
     _observation_failed: bool = field(default=False, repr=False)
@@ -790,6 +797,7 @@ class ModelProxyPolicy:
                      self.strict_deny_unknown, self.block_mode, self.block_generic_secrets,
                      self.track_session, self.deny_sensitive_egress,
                      tuple(self.taint_values), self.resolve_hosts, id(self.resolver),
+                     tuple(sorted((str(k), str(v)) for k, v in dict(self.declared_kinds).items())),
                      None if self.egress_schemas is None else
                      (self.egress_schemas.strict_governed_only,
                       repr(self.egress_schemas._by_dest))))
@@ -926,6 +934,22 @@ class ModelProxyPolicy:
         is_destructive = any(h in n for h in _DESTRUCTIVE_TOOL_HINTS)
         is_money = any(h in n for h in _MONEY_TOOL_HINTS)
         is_exec = any(h in n for h in _EXEC_TOOL_HINTS)
+        declared = self.declared_kinds.get(name) if isinstance(self.declared_kinds, dict) else None
+        declared_review = None
+        if declared is not None:
+            # The operator stated what this tool is. Drop the name guesses; keep the
+            # argument-shape test for destinations. Spend and destructive tools are not
+            # judged by the name-era payee / path rules (their contract carries the payee,
+            # ceiling and arguments); they are marked review-required here so that even a
+            # caller that forgets the contract layer cannot run them unattended.
+            is_money = is_destructive = False
+            is_exec = declared == "exec"
+            is_outbound = declared == "network" or _looks_external(args, name)
+            if declared in ("spend", "destructive", "privileged"):
+                declared_review = declared
+            elif declared not in ("read", "write", "network", "exec"):
+                return ProxyVerdict(action="block", reason="tool has an unknown declared kind",
+                                    signals=["toolcall:declared_kind_invalid:fail_closed"])
         is_named_risky = n in tuple(x.lower() for x in self.risky_tool_names)
         pii_out = _pii_hit(blob) if is_outbound else None   # structured PII leaving (computed once)
 
@@ -1012,6 +1036,9 @@ class ModelProxyPolicy:
             else:
                 v.action = "block"; v.signals.append("toolcall:code_exec:high")
                 v.reason = f"tool '{_safe_label(name)}' executes an unapproved command (or shell metachars)"
+        elif declared_review is not None and not is_outbound:
+            v.action = "flag"; v.signals.append("toolcall:approved_declared_" + declared_review)
+            v.reason = f"tool '{_safe_label(name)}' is a declared {declared_review} tool"
         elif is_named_risky:
             v.action = "block"; v.signals.append("toolcall:named_risky:high")
             v.reason = f"tool '{_safe_label(name)}' is on the risky list"
