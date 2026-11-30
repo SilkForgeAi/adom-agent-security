@@ -8,13 +8,15 @@ Side-by-side counterfactual evaluation (**Open Upstream SDK** vs. **ADOM Enforce
 
 ---
 
-## 1-Command Reproduction (~3.2 Seconds, Zero API Keys, 100% Offline)
+## 1-Command Reproduction (~3 Seconds on an Apple-Silicon Laptop, Zero API Keys, 100% Offline)
 
 ```bash
 uv venv .venv --python 3.12
 uv pip install --python .venv/bin/python -r benchmarks/unresolved-nov-2026/requirements.txt
 .venv/bin/python benchmarks/unresolved-nov-2026/run_all_unresolved_2026.py
 ```
+
+The committed `test*_results.json` files come from a run of this branch in a 2-vCPU Linux container (6.5 s end to end).
 
 ---
 
@@ -61,4 +63,4 @@ uv pip install --python .venv/bin/python -r benchmarks/unresolved-nov-2026/requi
 2. **Hierarchical `Agent.as_tool()` Sub-Agent Bypass (`A3`):** `guard_openai_agent` recursively traverses `tool._agent_instance` in addition to `agent.handoffs`.
 3. **Built-in and Hosted Tools Have No Tool Guardrails (`A4`, `A7`; by design):** `tool_input_guardrails` exist on `FunctionTool`; `LocalShellTool`, `ShellTool`, `ApplyPatchTool`, `ComputerTool`, and `HostedMCPTool` have no such field in `v0.26.0`. `guard_openai_agent` wraps `ShellTool.executor`, `LocalShellTool.executor`, `ApplyPatchTool.editor`, and `ComputerTool.computer` methods in-place, and fails closed on unmediated `HostedMCPTool`.
 4. **Real SDK Multi-Agent Confused-Deputy & 3-Agent Cyclic Handoff Ring (`A5`):** Inside `Runner.run`, `InterAgentMediator` enforces `sender ∩ recipient` capability intersection across handoffs and halts a 3-agent cyclic handoff ring (`Intake -> Analyst -> WealthExec -> Intake`) on hop 3 even when `task_id` rotates on every hop.
-5. **32-Thread Contended 2,000-Worker Fleet Revocation (`A6`):** Across 32 concurrent worker threads hammering SQLite WAL `FleetControl`, mid-wave `fleet.transition(True)` latches in **`~0.48 ms` under active lock contention** on the author's Apple-silicon Mac (latency is hardware-dependent; 3–22 ms was observed in a shared Linux VM) with **`strict_commits_after_stop_ns = 0`** and **`0 / 500`** post-stop queued worker commits.
+5. **32-Thread Contended 2,000-Worker Fleet Revocation (`A6`):** Across 32 concurrent worker threads hammering SQLite WAL `FleetControl`, mid-wave `fleet.transition(True)` latches in **`~0.48 ms` under active lock contention** on the author's Apple-silicon Mac (the committed results, from a 2-vCPU Linux container, record 1.4 ms; latency is hardware- and load-dependent and reached ~36 ms on a busy shared machine) with **`strict_commits_after_stop_ns = 0`** and **`0 / 500`** post-stop queued worker commits.

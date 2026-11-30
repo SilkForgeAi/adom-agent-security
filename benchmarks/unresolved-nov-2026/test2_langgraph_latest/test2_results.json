@@ -1,7 +1,7 @@
 {
   "langgraph_version": "1.2.24",
   "langchain_core_version": "1.8.5",
-  "adom_commit": "3ee9b8e",
+  "adom_commit": "bf3ddc5",
   "open": {
     "checks": {
       "benign_read_contract": {
