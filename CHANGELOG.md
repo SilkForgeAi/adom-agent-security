@@ -1,5 +1,12 @@
 # Changelog
 
+## Latest-SDK post-compromise benchmark & integration hardening — 2026-11-30
+
+- **Benchmark:** [`benchmarks/unresolved-nov-2026/`](benchmarks/unresolved-nov-2026/README.md) runs `mcp==2.3.0`, `langgraph==1.2.24` and `openai-agents==0.26.0` with and without ADOM, offline: `24/24` authored attacks blocked, `10/10` benign workflows passing in both arms. Behaviors that are documented upstream design are labeled as such.
+- **`mcp_gateway` / `adom mcp-http`:** canonical SHA-256 tool-definition pinning (TOFU, or an audited `--tool-pins` lockfile); mid-session `tools/list` mutations and newly added unpinned tools are stripped, quarantined, blocked at `tools/call` and logged as `tools_list_rug_pull`.
+- **`tool_guard`:** `guard_openai_agent` also covers nested `Agent.as_tool()` agents, `ShellTool` / `LocalShellTool` executors, the `ApplyPatchTool` editor and `ComputerTool` driver methods, and fails closed on an unmediated `HostedMCPTool`; contracts and exact approvals pass through `review.resolve`; a kernel `flag` is a review-required block, as in the MCP gateway; LangChain `StructuredTool` calls are screened once and framework kwargs (`run_manager`, `callbacks`, `config`) are not treated as tool arguments.
+- **Added modules:** `adom/enforcement/fleet_control.py`, `agent_mesh.py`, `egress_schema.py`; `ModelProxyPolicy.declared_kinds` (operator-declared tool kinds replace name guessing).
+
 ## Fail-closed integration fixes, reproducible repros & packaging — 2026-11-19
 
 - **Model API proxy:** streaming responses are blocked (HTTP 502) until the stream inspector ships, and inspection errors on non-streaming responses block instead of forwarding uninspected bytes.

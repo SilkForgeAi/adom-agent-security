@@ -332,6 +332,7 @@ class McpHttpProxyServer:
     ):
         self.mode = mode
         self.decider = Decider(server_name, registry_path, client_prompts_confirmed)
+        self.rug_events: List[Dict[str, Any]] = []
         self.upstream = _PinnedUpstreamClient(upstream_url, allow_loopback=allow_loopback, timeout=timeout)
         proxy = self
 
@@ -473,7 +474,13 @@ class McpHttpProxyServer:
         If that fails, later outbound decisions would be blind to it: close the session."""
         try:
             if method == "tools/list":
-                self.decider.learn_hints(result.get("tools"))
+                # Pin tool definitions on first sight; strip and quarantine mutated or
+                # newly added unpinned tools from later tools/list replies (rug pull).
+                filtered, events = self.decider.screen_tools_list(
+                    result.get("tools"), enforce=(self.mode == "enforce"))
+                self.rug_events.extend(events)
+                if self.mode == "enforce" and isinstance(result.get("tools"), list):
+                    result["tools"] = filtered
             elif method == "tools/call":
                 self.decider.observe(str(params.get("name") or ""), result)
             elif method == "resources/read":
