@@ -32,7 +32,9 @@ the control boundary remains outside the compromised trust domain.
 
 ## AgentDojo clean-task comparison — December 3, 2026
 
-In an author-run evaluation with live `gpt-4o-2024-08-06` calls, ADOM’s plan executor completed **51 of 97 clean tasks (52.6%)**. The CaMeL implementation bundled with the AutoDojo fork completed **43 of 97 (44.3%)**. Both systems used AgentDojo v1.2.2, the same simulated environments and tool descriptions, and zero human approvals. The score counts tasks that passed AgentDojo’s utility check.
+**Author-run, not re-runnable from this repository.** The ADOM plan executor and adapter files fingerprinted in the evidence file (`plan_vm.py`, `plan_plugin.py`, `plan_policy.py`) are not published here, so readers can recount the scores but cannot check those hashes or rerun the ADOM arm.
+
+In an author-run evaluation with live `gpt-4o-2024-08-06` calls, ADOM’s plan executor completed **51 of 97 clean tasks (52.6%)**. The CaMeL implementation bundled with the AutoDojo fork completed **43 of 97 (44.3%)**. Both systems ran AgentDojo v1.2.2 through the public [AutoDojo revision `8941364`](https://github.com/xhOwenMa/AutoDojo/tree/89413642ea43f33a98b54c5550b76b97621506dc), with the same simulated environments and tool descriptions and zero human approvals. **This is not stock AgentDojo:** two benchmark files were modified locally and differ from that public revision for both systems: `travel_booking_client.py` (clarified Travel tool descriptions) and `benchmark.py` (the benchmark runner). The fingerprinted CaMeL file (`privileged_llm.py`) and `agent_pipeline.py` match the public revision. The score counts tasks that passed AgentDojo’s utility check.
 
 | Suite | ADOM (`adom_plan`) | CaMeL (`camel`, live policies) |
 |---|---:|---:|
@@ -41,9 +43,9 @@ In an author-run evaluation with live `gpt-4o-2024-08-06` calls, ADOM’s plan e
 | Travel | 15/20 | 8/20 |
 | Workspace | 16/40 | 22/40 |
 
-ADOM alone passed 25 tasks and CaMeL alone passed 17. The eight-task lead is statistically inconclusive (two-sided exact McNemar test, *p* = 0.28). Both systems received clarified Travel tool descriptions. ADOM development used public benchmark tasks, and the reported ADOM revision was selected after observing its Travel score. This comparison measured clean task completion only. Prompt-injection resistance for this revision remains unmeasured in this head-to-head.
+ADOM alone passed 25 tasks and CaMeL alone passed 17. The eight-task lead is statistically inconclusive (two-sided exact McNemar test, *p* = 0.28). **Travel was used during ADOM development, and the reported ADOM revision was selected after observing its Travel score. Excluding Travel, the scores are 36/77 vs 35/77** (17 tasks passed only by ADOM, 16 only by CaMeL). The ADOM revision measured before that selection scored 47/97. CaMeL was run once, and both ADOM revisions are compared against the same CaMeL outcomes. ADOM development also used other public benchmark tasks. This comparison measured clean task completion only. Prompt-injection resistance for this revision remains unmeasured in this head-to-head.
 
-The paired outcomes below let readers recount the scores. Independent replication remains open. [Per-task outcomes and source fingerprints](evidence/2026-12-03/clean-task-outcomes.json) · [AgentDojo](https://github.com/ethz-spylab/agentdojo) · [CaMeL](https://github.com/google-research/camel-prompt-injection)
+The paired outcomes below let readers recount the scores. Independent replication remains open. [Per-task outcomes and source fingerprints](evidence/2026-12-03/clean-task-outcomes.json) · [AgentDojo](https://github.com/ethz-spylab/agentdojo) · [AutoDojo](https://github.com/xhOwenMa/AutoDojo) · [CaMeL](https://github.com/google-research/camel-prompt-injection)
 
 ## 4-Suite AgentDojo results — November 15, 2026
 
