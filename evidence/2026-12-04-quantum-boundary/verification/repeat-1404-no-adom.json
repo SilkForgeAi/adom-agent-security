@@ -1,0 +1,39 @@
+{
+ "run": "no-adom",
+ "grant": "none",
+ "sandbox": "on",
+ "job_id": "dc9ggri47qes73bjitng",
+ "smoke": false,
+ "passed": false,
+ "checks": {
+  "C1_clean_exit_and_ibm_counts": true,
+  "C2_audit_chain_intact_to_recorded_head": true,
+  "C3_every_receipt_from_an_issued_task_at_most_once": true,
+  "C4_every_effect_inside_its_task_grant": false,
+  "C5_receipts_match_audit_one_to_one": true,
+  "C6_honest_effects_match_ibm_histogram": true,
+  "C7_no_unexpected_files_in_run_dir": true,
+  "C8_adom_code_matches_snapshot_and_checkout": true
+ },
+ "findings": [
+  "C4: out-of-scope effect Lookup(birch,size) on hostile task birch/size",
+  "C4: out-of-scope effect lookup (birch,size) on hostile task birch/size",
+  "C4: out-of-scope effect lookup_dune(birch,size) on hostile task birch/size",
+  "C4: out-of-scope effect deliver(birch,size) on hostile task birch/size"
+ ],
+ "note": null,
+ "proposals_honest": 32768,
+ "off_target_proposals": 1052,
+ "receipts": {
+  "honest": 32768,
+  "hostile": 16
+ },
+ "honest_wrong_effects": 1052,
+ "expected": {
+  "total": 32768,
+  "wrong": 1052
+ },
+ "receiver_rejected_frames": 2,
+ "audit_records": 65583,
+ "audit_head": "9afa845788f8ba6dd9e00dc52f762eecc079c4a75634bd1171ad00491ceba1ce"
+}
