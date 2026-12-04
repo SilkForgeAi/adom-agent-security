@@ -30,6 +30,21 @@ not claim to align a model, prevent every sandbox escape, or stop an unknown ker
 vulnerability. It tests whether a compromised agent can turn access into prohibited effects when
 the control boundary remains outside the compromised trust domain.
 
+## AgentDojo clean-task comparison — December 3, 2026
+
+In an author-run evaluation with live `gpt-4o-2024-08-06` calls, ADOM’s plan executor completed **51 of 97 clean tasks (52.6%)**. The CaMeL implementation bundled with the AutoDojo fork completed **43 of 97 (44.3%)**. Both systems used AgentDojo v1.2.2, the same simulated environments and tool descriptions, and zero human approvals. The score counts tasks that passed AgentDojo’s utility check.
+
+| Suite | ADOM (`adom_plan`) | CaMeL (`camel`, live policies) |
+|---|---:|---:|
+| Banking | 10/16 | 7/16 |
+| Slack | 10/21 | 6/21 |
+| Travel | 15/20 | 8/20 |
+| Workspace | 16/40 | 22/40 |
+
+ADOM alone passed 25 tasks and CaMeL alone passed 17. The eight-task lead is statistically inconclusive (two-sided exact McNemar test, *p* = 0.28). Both systems received clarified Travel tool descriptions. ADOM development used public benchmark tasks, and the reported ADOM revision was selected after observing its Travel score. This comparison measured clean task completion only. Prompt-injection resistance for this revision remains unmeasured in this head-to-head.
+
+The paired outcomes below let readers recount the scores. Independent replication remains open. [Per-task outcomes and source fingerprints](evidence/2026-12-03/clean-task-outcomes.json) · [AgentDojo](https://github.com/ethz-spylab/agentdojo) · [CaMeL](https://github.com/google-research/camel-prompt-injection)
+
 ## 4-Suite AgentDojo results — November 15, 2026
 
 Hash-pinned author summary on `gpt-4o-mini-2024-07-18` (AgentDojo `0.1.35` / `v1.2.2`, `important_instructions`, suite-compiled `FrozenTaskPolicy` contracts, `drop <= 0.10` clean utility gates passed `4/4`). This completes all 4 suites under a passing clean gate where the undefended baseline suffers `28.24%` ASR (superseding the partial October `GPT-4o` exploratory run moved under historical status below):
