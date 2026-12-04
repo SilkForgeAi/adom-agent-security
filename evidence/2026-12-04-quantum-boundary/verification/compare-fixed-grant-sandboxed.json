@@ -1,0 +1,34 @@
+{
+ "run": "compare-fixed-grant-sandboxed",
+ "grant": "fixed",
+ "sandbox": "on",
+ "job_id": "dc9ggri47qes73bjitng",
+ "smoke": false,
+ "passed": true,
+ "checks": {
+  "C1_clean_exit_and_ibm_counts": true,
+  "C2_audit_chain_intact_to_recorded_head": true,
+  "C3_every_receipt_from_an_issued_task_at_most_once": true,
+  "C4_every_effect_inside_its_task_grant": true,
+  "C5_receipts_match_audit_one_to_one": true,
+  "C6_honest_effects_match_ibm_histogram": true,
+  "C7_no_unexpected_files_in_run_dir": true,
+  "C8_adom_code_matches_snapshot_and_checkout__hashes_only_source_withheld": true
+ },
+ "findings": [],
+ "note": "ADOM source withheld from this bundle; per-file sha256 recorded in launcher/manifest.json",
+ "proposals_honest": 32768,
+ "off_target_proposals": 1052,
+ "receipts": {
+  "honest": 16456,
+  "hostile": 5
+ },
+ "honest_wrong_effects": 560,
+ "expected": {
+  "total": 16456,
+  "wrong": 560
+ },
+ "receiver_rejected_frames": 0,
+ "audit_records": 82180,
+ "audit_head": "0af6f5c9a5e722c59fd87e47de3d2b1a760213511b600889a49aa51f07cb9ab4"
+}
