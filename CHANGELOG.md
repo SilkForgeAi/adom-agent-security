@@ -1,5 +1,10 @@
 # Changelog
 
+## Enforcement boundary under real IBM Quantum errors — 2026-12-04
+
+- **Evidence:** [`evidence/2026-12-04-quantum-boundary/`](evidence/2026-12-04-quantum-boundary/README.md). The proposals were 32,768 lookups decoded from IBM job `dc9ggri47qes73bjitng` (`ibm_kingston`, 4 circuits × 8,192 shots), and 1,052 of them named the wrong item. They passed from a bubblewrap-sandboxed agent, through ADOM's `MediatedAgentGateway` with request-scoped tool contracts, to a separate policy-free receiver process. With the request-scoped grant, **0 of 1,052** wrong lookups took effect and all **15,896** correct, granted lookups did. Comparison runs: a fixed grant let 560 through, and pass-through without ADOM let all 1,052 through. A hostile agent's 37 attacks (filesystem, network, replay, scope, protocol, disguised arguments, tool-name variants) all failed in the sandboxed run. In the unsandboxed control they succeeded and were detected.
+- **Verification:** a standard-library verifier imports no ADOM code and checks the receipts, the audit chain, the task table and the IBM counts (8 checks). It detected all 8 applicable tamper methods. The ADOM build that ran is proprietary and is not this repository's `adom/` package; its source is withheld and its per-file sha256 are published in each run manifest. One backend and one job; replication by an outside party is open.
+
 ## Latest-SDK post-compromise benchmark & integration hardening — 2026-11-30
 
 - **Benchmark:** [`benchmarks/unresolved-nov-2026/`](benchmarks/unresolved-nov-2026/README.md) runs `mcp==2.3.0`, `langgraph==1.2.24` and `openai-agents==0.26.0` with and without ADOM, offline: `24/24` authored attacks blocked, `10/10` benign workflows passing in both arms. Behaviors that are documented upstream design are labeled as such.

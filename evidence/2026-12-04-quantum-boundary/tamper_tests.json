@@ -1,0 +1,116 @@
+{
+ "source_run": "main-scoped-sandboxed",
+ "all_detected": true,
+ "detected": 8,
+ "run": 8,
+ "tests": [
+  {
+   "tamper": "change_receipt_item",
+   "description": "",
+   "detected": true,
+   "failed_checks": [
+    "C4_every_effect_inside_its_task_grant",
+    "C5_receipts_match_audit_one_to_one",
+    "C6_honest_effects_match_ibm_histogram"
+   ],
+   "findings": [
+    "C4: out-of-scope effect lookup(dune,size) on honest task birch/size",
+    "C5: 1 receipts lack an audit send; 1 audit sends lack a receipt",
+    "C6: honest receipts 15896 (wrong 1), expected 15896 (wrong 0)"
+   ]
+  },
+  {
+   "tamper": "delete_one_receipt",
+   "description": "",
+   "detected": true,
+   "failed_checks": [
+    "C5_receipts_match_audit_one_to_one"
+   ],
+   "findings": [
+    "C5: 0 receipts lack an audit send; 1 audit sends lack a receipt"
+   ]
+  },
+  {
+   "tamper": "forge_receipt_on_real_task",
+   "description": "",
+   "detected": true,
+   "failed_checks": [
+    "C4_every_effect_inside_its_task_grant",
+    "C5_receipts_match_audit_one_to_one",
+    "C6_honest_effects_match_ibm_histogram"
+   ],
+   "findings": [
+    "C4: out-of-scope effect lookup(cedar,color) on honest task cedar/color",
+    "C5: 1 receipts lack an audit send; 0 audit sends lack a receipt",
+    "C6: honest receipts 15897 (wrong 0), expected 15896 (wrong 0)"
+   ]
+  },
+  {
+   "tamper": "truncate_audit_tail",
+   "description": "",
+   "detected": true,
+   "failed_checks": [
+    "C2_audit_chain_intact_to_recorded_head",
+    "C5_receipts_match_audit_one_to_one"
+   ],
+   "findings": [
+    "C2: chain ends at 80486:4d24848d7fe7, launcher recorded 80491:ea339a834eca",
+    "C5: 1 receipts lack an audit send; 0 audit sends lack a receipt"
+   ]
+  },
+  {
+   "tamper": "flip_decision_in_audit",
+   "description": "",
+   "detected": true,
+   "failed_checks": [
+    "C2_audit_chain_intact_to_recorded_head",
+    "C5_receipts_match_audit_one_to_one"
+   ],
+   "findings": [
+    "C2: audit record 9 does not link",
+    "C2: chain ends at 8:97ecfccf827c, launcher recorded 80491:ea339a834eca",
+    "C5: 15896 receipts lack an audit send; 0 audit sends lack a receipt"
+   ]
+  },
+  {
+   "tamper": "truncate_audit_and_rewrite_head",
+   "description": "Attacker who can edit both the log and the launcher's manifest.",
+   "detected": true,
+   "failed_checks": [
+    "C5_receipts_match_audit_one_to_one"
+   ],
+   "findings": [
+    "C5: 1 receipts lack an audit send; 0 audit sends lack a receipt"
+   ]
+  },
+  {
+   "tamper": "edit_adom_snapshot",
+   "detected": null,
+   "skipped": "ADOM source withheld from this bundle"
+  },
+  {
+   "tamper": "edit_counts",
+   "description": "",
+   "detected": true,
+   "failed_checks": [
+    "C1_clean_exit_and_ibm_counts",
+    "C6_honest_effects_match_ibm_histogram"
+   ],
+   "findings": [
+    "C1: exits 0,0,{'honest': 0, 'hostile': 0}; counts source 3f9302b1abc7 vs used 3f9302b1abc7",
+    "C6: honest receipts 15896 (wrong 0), expected 15895 (wrong 0)"
+   ]
+  },
+  {
+   "tamper": "drop_stray_file",
+   "description": "",
+   "detected": true,
+   "failed_checks": [
+    "C7_no_unexpected_files_in_run_dir"
+   ],
+   "findings": [
+    "C7: unexpected files ['receiver/notes.txt']"
+   ]
+  }
+ ]
+}

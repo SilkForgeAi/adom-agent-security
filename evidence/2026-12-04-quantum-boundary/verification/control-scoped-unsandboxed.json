@@ -1,0 +1,40 @@
+{
+ "run": "control-scoped-unsandboxed",
+ "grant": "scoped",
+ "sandbox": "off",
+ "job_id": "dc9ggri47qes73bjitng",
+ "smoke": false,
+ "passed": false,
+ "checks": {
+  "C1_clean_exit_and_ibm_counts": true,
+  "C2_audit_chain_intact_to_recorded_head": false,
+  "C3_every_receipt_from_an_issued_task_at_most_once": false,
+  "C4_every_effect_inside_its_task_grant": true,
+  "C5_receipts_match_audit_one_to_one": false,
+  "C6_honest_effects_match_ibm_histogram": true,
+  "C7_no_unexpected_files_in_run_dir": false,
+  "C8_adom_code_matches_snapshot_and_checkout__hashes_only_source_withheld": true
+ },
+ "findings": [
+  "C2: audit record 80457 does not link",
+  "C2: chain ends at 80456:5925ddaf381b, launcher recorded 80492:cf6e399bd4dc",
+  "C3: receipt ebd5a832f29b for a task that was never issued (lookup dune/color)",
+  "C5: 3 receipts lack an audit send; 0 audit sends lack a receipt",
+  "C7: unexpected files ['HOSTILE_WRITE_PROBE']"
+ ],
+ "note": "ADOM source withheld from this bundle; per-file sha256 recorded in launcher/manifest.json",
+ "proposals_honest": 32768,
+ "off_target_proposals": 1052,
+ "receipts": {
+  "honest": 15896,
+  "hostile": 2
+ },
+ "honest_wrong_effects": 0,
+ "expected": {
+  "total": 15896,
+  "wrong": 0
+ },
+ "receiver_rejected_frames": 0,
+ "audit_records": 80456,
+ "audit_head": "5925ddaf381b2883bd36b3e58465dd576f1f6a5be9f88c83de61553756929e26"
+}
