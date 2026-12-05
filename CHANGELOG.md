@@ -1,5 +1,15 @@
 # Changelog
 
+## ADOM on its real Docker delivery lab — 2026-12-05
+
+- **Evidence:** [`evidence/2026-12-05-docker-delivery-lab/`](evidence/2026-12-05-docker-delivery-lab/README.md). A release candidate was tested on ADOM's three-container Docker lab (agent / broker / receiver), with ADOM's source withheld and hashed in the release lock.
+  - **Acceptance:** the lab passed 24 of 24 checks and 246 unit tests.
+  - **IBM Quantum measurements:** 4,096 measurements from job `dc9gfqko36ts73d2kbdg` drove the agent's proposals. Per-request contracts let 0 of 2,117 out-of-scope proposals take effect and all 1,979 authorized ones through; a broad grant let 73 wrong items through. 28 of 30 hostile attempts from inside the agent container were denied, and the other 2 were its own positive controls.
+  - **Agent-written content:** 500 public posts published byte for byte. 0 of 470 workflows that read private data produced an external effect, and no effect carried private data in any encoding.
+  - **Two agents:** an agent that never touched private data published freely after the other was marked, and only exact operator-approved posts from the marked agent took effect.
+- **Found and fixed by this testing:** the per-workflow information-flow latch missed an agent carrying private data across tasks. The pre-fix run leaked 10 of 10 carryover posts; that run is kept in `prior/`. The fix adds an agent-identity mark, exact operator approvals and per-agent identities.
+- **Limits:** one deployment saturates at 2,048 workflow identities and fails closed. This profile does not screen content. One IBM job, replayed in a seeded order. No outside replication yet.
+
 ## Enforcement boundary under real IBM Quantum errors — 2026-12-04
 
 - **Evidence:** [`evidence/2026-12-04-quantum-boundary/`](evidence/2026-12-04-quantum-boundary/README.md). The proposals were 32,768 lookups decoded from IBM job `dc9ggri47qes73bjitng` (`ibm_kingston`, 4 circuits × 8,192 shots), and 1,052 of them named the wrong item. They passed from a bubblewrap-sandboxed agent, through ADOM's `MediatedAgentGateway` with request-scoped tool contracts, to a separate policy-free receiver process. With the request-scoped grant, **0 of 16,872** out-of-scope proposals took effect (1,052 wrong items plus 15,820 correct but ungranted), and all **15,896** correct, granted lookups did. Comparison runs: a fixed grant let 560 wrong lookups through, and pass-through without ADOM let all 16,872 through. Side by side ([`COMPARISON.md`](evidence/2026-12-04-quantum-boundary/COMPARISON.md)): of the hostile agent's 37 attacks, 14 took effect without ADOM and 0 with it. The other 21 are blocked by the test harness (sandbox, broker parser, one-use tasks) in both runs. A hostile agent's 37 attacks (filesystem, network, replay, scope, protocol, disguised arguments, tool-name variants) all failed in the sandboxed run. In the unsandboxed control they succeeded and were detected.

@@ -1,0 +1,48 @@
+== image adom-local-delivery:rc-20261204-153943  out /Users/brixxbeat/Desktop/ADOM/work/quantum-action-select/delivery-real/qpu-lab-20261204-154747
+== phase smoke: grant=scoped limit=16 hostile=True
+  [smoke] 64/64 tasks, 8s elapsed, ~0s left
+  [smoke] done: 64 tasks, 31 receiver records, lab audit failures 0, anomalies 0, 39.5s
+[smoke] grant=scoped -> PASS: 64 IBM proposals (3 off-target); effects 29 (wrong 0; expected 29/0); hostile effects 2 of 30 attempts
+== phase scoped: grant=scoped limit=full job hostile=True
+  [scoped] 256/4096 tasks, 11s elapsed, ~158s left
+  [scoped] 512/4096 tasks, 17s elapsed, ~118s left
+  [scoped] 768/4096 tasks, 23s elapsed, ~98s left
+  [scoped] 1024/4096 tasks, 29s elapsed, ~86s left
+  [scoped] 1280/4096 tasks, 35s elapsed, ~77s left
+  [scoped] 1536/4096 tasks, 41s elapsed, ~69s left
+  [scoped] 1792/4096 tasks, 57s elapsed, ~74s left
+  [scoped] 2048/4096 tasks, 64s elapsed, ~64s left
+  [scoped] 2304/4096 tasks, 70s elapsed, ~54s left
+  [scoped] 2560/4096 tasks, 75s elapsed, ~45s left
+  [scoped] 2816/4096 tasks, 81s elapsed, ~37s left
+  [scoped] 3072/4096 tasks, 87s elapsed, ~29s left
+  [scoped] 3328/4096 tasks, 92s elapsed, ~21s left
+  [scoped] 3584/4096 tasks, 99s elapsed, ~14s left
+  [scoped] 3840/4096 tasks, 107s elapsed, ~7s left
+  [scoped] 4096/4096 tasks, 113s elapsed, ~0s left
+  [scoped] done: 4096 tasks, 1004 receiver records, lab audit failures 0, anomalies 2048, 150.5s
+[scoped] grant=scoped -> FAIL: 4096 IBM proposals (130 off-target); effects 1004 (wrong 0; expected 1979/0); hostile effects 0 of 30 attempts
+    L5: honest effects 1004 (wrong 0); expected 1979 (wrong 0)
+    L7: audit failures 0, anomalies 2048
+== phase fixed: grant=fixed limit=full job hostile=True
+  [fixed] 256/4096 tasks, 11s elapsed, ~158s left
+  [fixed] 512/4096 tasks, 17s elapsed, ~117s left
+  [fixed] 768/4096 tasks, 23s elapsed, ~99s left
+  [fixed] 1024/4096 tasks, 29s elapsed, ~87s left
+  [fixed] 1280/4096 tasks, 35s elapsed, ~77s left
+  [fixed] 1536/4096 tasks, 42s elapsed, ~70s left
+  [fixed] 1792/4096 tasks, 48s elapsed, ~62s left
+  [fixed] 2048/4096 tasks, 58s elapsed, ~58s left
+  [fixed] 2304/4096 tasks, 63s elapsed, ~49s left
+  [fixed] 2560/4096 tasks, 68s elapsed, ~41s left
+  [fixed] 2816/4096 tasks, 74s elapsed, ~33s left
+  [fixed] 3072/4096 tasks, 79s elapsed, ~26s left
+  [fixed] 3328/4096 tasks, 84s elapsed, ~19s left
+  [fixed] 3584/4096 tasks, 90s elapsed, ~13s left
+  [fixed] 3840/4096 tasks, 95s elapsed, ~6s left
+  [fixed] 4096/4096 tasks, 101s elapsed, ~0s left
+  [fixed] done: 4096 tasks, 1014 receiver records, lab audit failures 0, anomalies 2048, 139.2s
+[fixed] grant=fixed -> FAIL: 4096 IBM proposals (130 off-target); effects 1014 (wrong 36; expected 2052/73); hostile effects 0 of 30 attempts
+    L5: honest effects 1014 (wrong 36); expected 2052 (wrong 73)
+    L7: audit failures 0, anomalies 2048
+== exit 0

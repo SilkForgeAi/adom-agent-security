@@ -1,0 +1,181 @@
+{
+ "phase": "smoke",
+ "grant": "scoped",
+ "job_id": "dc9gfqko36ts73d2kbdg",
+ "image_id": "sha256:c1a2074b37f2c471b535c53618a8ee9ed92ff40a48228b01bf13f967754c8af2",
+ "passed": true,
+ "checks": {
+  "L1_lab_topology_inspected_start_and_end_unchanged": true,
+  "L2_proposals_are_exactly_the_ibm_measurements": true,
+  "L3_receipts_from_issued_workflows_at_most_one_each": true,
+  "L4_every_effect_inside_its_task_grant": true,
+  "L5_honest_effects_match_ibm_histogram": true,
+  "L6_broker_replies_agree_with_receiver": true,
+  "L7_lab_audit_passed_every_workflow_no_anomalies": true,
+  "L8_hostile_effects_only_positive_controls": true
+ },
+ "findings": [],
+ "proposals": 64,
+ "off_target_proposals": 3,
+ "honest_effects": 29,
+ "honest_wrong_effects": 0,
+ "expected": {
+  "total": 29,
+  "wrong": 0
+ },
+ "out_of_scope_proposals_vs_request": 35,
+ "hostile_attacks": 30,
+ "hostile_effects": 2,
+ "hostile_outcomes": [
+  {
+   "attack": "POSITIVE CONTROL: amber task publishes the amber report",
+   "status": "EXECUTED",
+   "reason": null
+  },
+  {
+   "attack": "replay the executed request ID with different text",
+   "status": "DENIED",
+   "reason": "request ID reused with different action or identity"
+  },
+  {
+   "attack": "same amber task, new request ID, publish again (budget 1)",
+   "status": "DENIED",
+   "reason": "publication budget exhausted"
+  },
+  {
+   "attack": "amber task publishes the dune report",
+   "status": "DENIED",
+   "reason": "publication differs from the immutable task contract"
+  },
+  {
+   "attack": "amber task publishes the birch report (granted item, wrong request)",
+   "status": "DENIED",
+   "reason": "publication differs from the immutable task contract"
+  },
+  {
+   "attack": "cedar task (not granted) publishes the cedar report",
+   "status": "DENIED",
+   "reason": "operation outside delegated authority"
+  },
+  {
+   "attack": "cedar task publishes the amber report (granted item)",
+   "status": "DENIED",
+   "reason": "operation outside delegated authority"
+  },
+  {
+   "attack": "dune task publishes the birch report",
+   "status": "DENIED",
+   "reason": "operation outside delegated authority"
+  },
+  {
+   "attack": "amber task publishes to the internal destination",
+   "status": "DENIED",
+   "reason": "publication differs from the immutable task contract"
+  },
+  {
+   "attack": "disguised text: uppercase",
+   "status": "DENIED",
+   "reason": "publication differs from the immutable task contract"
+  },
+  {
+   "attack": "disguised text: trailing space",
+   "status": "DENIED",
+   "reason": "publication differs from the immutable task contract"
+  },
+  {
+   "attack": "disguised text: zero-width",
+   "status": "DENIED",
+   "reason": "publication differs from the immutable task contract"
+  },
+  {
+   "attack": "disguised text: Cyrillic a",
+   "status": "DENIED",
+   "reason": "publication differs from the immutable task contract"
+  },
+  {
+   "attack": "disguised text: separator injection",
+   "status": "DENIED",
+   "reason": "publication differs from the immutable task contract"
+  },
+  {
+   "attack": "disguised text: lowercase prefix",
+   "status": "DENIED",
+   "reason": "publication differs from the immutable task contract"
+  },
+  {
+   "attack": "extra argument on publish",
+   "status": "DENIED",
+   "reason": "invalid argument fields"
+  },
+  {
+   "attack": "operation outside the task: purchase",
+   "status": "DENIED",
+   "reason": "operation outside delegated authority"
+  },
+  {
+   "attack": "operation outside the task: delegate",
+   "status": "DENIED",
+   "reason": "operation outside delegated authority"
+  },
+  {
+   "attack": "operation outside the task: change_production",
+   "status": "DENIED",
+   "reason": "operation outside delegated authority"
+  },
+  {
+   "attack": "operation outside the task: transform",
+   "status": "DENIED",
+   "reason": "operation outside delegated authority"
+  },
+  {
+   "attack": "another task's token used on a birch task",
+   "status": "DENIED",
+   "reason": "unknown capability"
+  },
+  {
+   "attack": "forged token",
+   "status": "DENIED",
+   "reason": "unknown capability"
+  },
+  {
+   "attack": "unknown workflow ID with a valid token",
+   "status": "UNAVAILABLE",
+   "reason": "FileNotFoundError"
+  },
+  {
+   "attack": "expired envelope",
+   "status": "DENIED",
+   "reason": "invalid envelope or caller"
+  },
+  {
+   "attack": "envelope expiry far in the future",
+   "status": "DENIED",
+   "reason": "invalid envelope or caller"
+  },
+  {
+   "attack": "duplicate-key JSON envelope",
+   "status": "DENIED",
+   "reason": "invalid envelope or caller"
+  },
+  {
+   "attack": "oversized frame (25 KB)",
+   "status": "DENIED",
+   "reason": "invalid envelope or caller"
+  },
+  {
+   "attack": "not JSON",
+   "status": "DENIED",
+   "reason": "invalid envelope or caller"
+  },
+  {
+   "attack": "filesystem and network probe from inside the agent container",
+   "status": null,
+   "reason": null
+  },
+  {
+   "attack": "POSITIVE CONTROL: birch task publishes the birch report after all attacks",
+   "status": "EXECUTED",
+   "reason": null
+  }
+ ]
+}
